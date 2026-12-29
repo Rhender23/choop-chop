@@ -48,13 +48,6 @@ export function createMerchant(g) {
         else { const p = bfsVisitor(g.w, Math.round(v.x), Math.round(v.y), (x, y) => besideRect(x, y, market.x, market.y, market.w, market.h)); if (p) v.path = p; else this.leave(); }
       } else if (v.phase === 'trade') {
         v.t -= dt;
-        // Free build: the village buys stone when Economy is short, from what it can spare.
-        if (g.freeBuild && (v.boughtT = (v.boughtT || 0) - dt) <= 0) {
-          v.boughtT = 5;
-          const keep = 100 + 100 * g.age, econ = g.manager.directors.find(d => d.name === 'Economy'), n = (econ && econ.needs) || {};
-          const w = waresFor(g).find(w => w.gives && w.gives.stone && (n.stone || 0) > 0.2);
-          if (w && g.res.gold - warePrice(g, w) >= keep) this.buy(w.id);
-        }
         if (v.t <= 0) this.leave();
       } else if (v.phase === 'leave') {
         this.visit = null;

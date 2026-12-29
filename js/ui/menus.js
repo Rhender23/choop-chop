@@ -71,7 +71,7 @@ export function createMenus(m) {
       const sc = el('button', { className: 'lrow' }, [icon('up', 22), el('span', { className: 'ln' }, [el('b', { textContent: `Score: ${G.score.toLocaleString()}` }), el('small', { textContent: 'Where the points came from, and your best.' })])]); sc.onclick = () => { buzz(6); sheet.close(); api.scoreCard(); };
       body.append(el('div', { className: 'lgroup' }, [sc]));
       body.append(...group('Look after', [row('storage'), row('album'), row('flag')]));
-      body.append(...group('How the village runs', [row('free', { value: () => ['Off', 'Work', 'All'][m.willLevel()] }), row('overlay', { value: () => ({ off: 'Off', beauty: 'Beauty', directors: 'Directors' })[ui.overlay] })]));
+      body.append(...group('How the village runs', [row('free', { value: () => G.freeWill ? 'On' : 'Off' }), row('overlay', { value: () => ui.overlay === 'beauty' ? 'On' : 'Off' })]));
       body.append(...group('Find', [row('home', { close: true }), row('idle', { close: true })]));
     }, refresh: refreshRows });
   }

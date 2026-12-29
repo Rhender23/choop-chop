@@ -14,7 +14,7 @@ export function createTooltips({ g, ACT, CARD_TIPS, say }) {
     tipEl.replaceChildren(el('b', { textContent: name }), el('div', { textContent: oneLine(desc) }), ...(c ? [costEl(g(), c, 'tipcost')] : []), ...(b.dataset.why ? [el('div', { className: 'tipwhy', textContent: '🔒 ' + b.dataset.why })] : []));
     tipEl.hidden = false;
     // Clear of the bubble or panel it came from: above it, else below, else beside it.
-    const r = b.getBoundingClientRect(), box = b.closest('#pop, #sheet, #hud, #dir'), R = box ? box.getBoundingClientRect() : r, th = tipEl.offsetHeight, tw = 240;
+    const r = b.getBoundingClientRect(), box = b.closest('#pop, #sheet, #hud'), R = box ? box.getBoundingClientRect() : r, th = tipEl.offsetHeight, tw = 240;
     let left = Math.max(8, Math.min(innerWidth - tw - 8, r.left + r.width / 2 - tw / 2)), top;
     if (R.top - th - 8 >= 8) top = R.top - th - 8;
     else if (R.bottom + th + 8 <= innerHeight - 8) top = R.bottom + 8;

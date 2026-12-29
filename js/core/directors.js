@@ -6,22 +6,20 @@
 //   tick()   - per-frame upkeep of its own domain
 //   think()  - once a second: posts wishes (activity weights for villagers) and demands (asks of other Directors)
 // Directors influence the world; they never command villagers or address the player with instructions.
-import { researchCost } from './research.js';
-import { dims, BUILD, TIERS, AGES, NODE, PRI, MEAL_HOURS, MEALS, RATION_DAY, RATION, AGE_APPETITE, DAY, PACE, CULTURE_DRAIN, WAKE, N, SLIDE_DAYS, SLIDE_MARGIN, SOCIAL, ROLE_NAME, GOODS_USE_DAYS, GOODS, FARM, CULTURE, UPGRADES, FESTIVAL, PANTRY, MERCHANT, SHOP_PRICE, HOME_CULTURE, FARM_REACH, VALUE, KEY_NODE, PATH_FADE } from './config.js';
+import { dims, BUILD, TIERS, AGES, NODE, PRI, MEALS, RATION_DAY, RATION, AGE_APPETITE, DAY, PACE, CULTURE_DRAIN, WAKE, N, SLIDE_DAYS, SLIDE_MARGIN, SOCIAL, ROLE_NAME, GOODS_USE_DAYS, GOODS, FARM, CULTURE, FESTIVAL, PANTRY, MERCHANT, SHOP_PRICE, HOME_CULTURE, VALUE, PATH_FADE } from './config.js';
 import { priceOf, surplus } from './merchant.js';
-import { festivalWant, wantedFestival, festivalCost, planFestival, affordableFestival } from './festival.js';
-import { research, advance } from './commands.js';
-import { idx, inMap, isOpen, countNear, walkable, besideRect, DIRS8, buildingNear } from './world.js';
-import { hour, isNight, nextAgeCost, have, pay, popCap, notice, cap, bedTotal, beds, addBuilding, removeBuilding, levelName, tierOf, hub, hasMarket, campfire, townCenter, siteOk, slotKind, slotsUsed, farmSlots, flood, keepsWay } from './state.js';
-import { homeScore, villageBeauty, beautyLabel } from './beauty.js';
+import { festivalWant, wantedFestival, festivalCost } from './festival.js';
+import { research } from './commands.js';
+import { idx, inMap, countNear, besideRect, buildingNear } from './world.js';
+import { hour, isNight, nextAgeCost, have, pay, popCap, notice, cap, bedTotal, beds, levelName, tierOf, hub, hasMarket, campfire, flood } from './state.js';
+import { homeScore } from './beauty.js';
 import { action, interrupt, hasAction, createVillager } from './villagers.js';
-import { bfs, besideTile, visitorEdge, visitorPassable } from './path.js';
+import { bfs, besideTile, visitorEdge } from './path.js';
 import { stepCost } from './actions.js';
 import { drinkFrom, settle } from './household.js';
 import { orchardDawn } from './orchards.js';
 import { leisureWishes, leisureTick, restBoost } from './leisure.js';
 import { churchCulture } from './festival.js';
-import { evaluate, PLAN } from './planner.js';
 import { wears, condOf } from './vitals.js';
 
 const clamp01 = x => Math.max(0, Math.min(1, x));
@@ -42,20 +40,6 @@ export const daysToGoods = g => { const r = g.dawns % GOODS_USE_DAYS; return r =
 // would add in a day, judged from yesterday's income. Walking is about half the day, carrying trips a little less.
 const worth = r => MERCHANT.price[r] || 1;
 const costWorth = c => Object.entries(c).reduce((s, [r, n]) => s + n * worth(r), 0);
-export function payback(g, u) {
-  const inc = (g.yday && g.yday.in) || {}, total = Object.entries(inc).reduce((s, [r, n]) => s + n * worth(r), 0);
-  const fx = u.fx || {}, crafted = role => g.buildings.filter(b => b.done && BUILD[b.k].craft && BUILD[b.k].craft.role === role).reduce((s, b) => { const c = BUILD[b.k].craft, out = Object.keys(c.out)[0]; return s + (inc[out] || 0) * worth(out) / Math.max(1, g.buildings.filter(o => o.done && BUILD[o.k].craft && Object.keys(BUILD[o.k].craft.out)[0] === out).length); }, 0);
-  let gain = 0;
-  if (fx.carryAdd) gain += total * 0.4 * fx.carryAdd / ((g.mods.carry || 8) + fx.carryAdd);
-  if (fx.speedMul) gain += total * 0.5 * (fx.speedMul - 1);
-  if (fx.gather) for (const [node, m] of Object.entries(fx.gather)) { const r = Object.keys(KEY_NODE).find(k => KEY_NODE[k] === +node); if (r) gain += (inc[r === 'berry' || r === 'fish' ? 'food' : r] || 0) * 0.5 * (1 - m) / (r === 'berry' || r === 'fish' ? 3 : 1); }
-  const fields = g.buildings.filter(b => b.done && b.k === 'farm').length;
-  if (fx.farmFoodAdd && fields) gain += (inc.food || 0) * 0.5 * fx.farmFoodAdd / (g.mods.farmFood || 100);
-  if (fx.farmRate && fields) gain += (inc.food || 0) * 0.5 * (1 - fx.farmRate);
-  if (fx.penAdd) for (const b of g.buildings) { const an = b.done && BUILD[b.k].animals, c = an && BUILD[b.k].craft; if (c) { const out = Object.keys(c.out)[0]; gain += (inc[out] || 0) * worth(out) * 0.5 * fx.penAdd / (an.cap + (g.mods.penAdd || 0)); } }   // room for more animals
-  if (fx.craft) for (const [role, m] of Object.entries(fx.craft)) gain += crafted(role) * (1 - m);
-  return gain > 0 ? costWorth(researchCost(g, u)) / gain : Infinity;
-}
 
 // ---------------------------------------------------------------- Economy
 export const Economy = {
@@ -81,7 +65,7 @@ export const Economy = {
   goal(g) {
     const built = k => g.buildings.some(b => b.k === k);
     if (!built('tc')) return { name: 'a town center', cost: BUILD.tc.cost };
-    // The marketplace: saved up for first (the village places it itself in Free build), then the next age.
+    // The marketplace: saved up for first, then the next age.
     if (!built('market') && !have(g, BUILD.market.cost)) return { name: 'a marketplace', cost: BUILD.market.cost };
     const nx = nextAgeCost(g);
     return nx ? { name: `the ${AGES[g.age + 1].name} Age`, cost: nx } : null;
@@ -273,30 +257,6 @@ function spaced(g, k, x, y, rot = 0) {
   }
   return true;
 }
-function findSpot(g, k, ax, ay, opts = {}) {
-  const tc = hub(g), minR = opts.minR || 0, maxR = opts.maxR || 10;
-  let best = null;
-  for (let r = minR; r <= maxR && !best; r++) {
-    for (let y = ay - r; y <= ay + r; y++) for (let x = ax - r; x <= ax + r; x++) {
-      if (Math.max(Math.abs(x - ax), Math.abs(y - ay)) !== r) continue;
-      for (const rot of BUILD[k].turns ? [0, 1] : [0]) {
-        const [sw, sh] = dims(k, rot);
-        let ok = true;
-        for (let j = 0; j < sh && ok; j++) for (let i = 0; i < sw && ok; i++) if (!isOpen(g.w, x + i, y + j)) ok = false;
-        if (!ok || !spaced(g, k, x, y, rot) || !siteOk(g, k, x, y, rot) || !keepsWay(g, x, y, sw, sh)) continue;   // the village never walls anything off itself
-        const score = (opts.score ? opts.score(x, y) : 0) - r + (rot ? -0.01 : 0);
-        if (!best || score > best.score) best = { x, y, rot, score };
-      }
-    }
-  }
-  if (!best) return null;
-  // Must be reachable from the town center once placed.
-  const b = addBuilding(g, k, best.x, best.y, false, best.rot);
-  const st = besideTile(g.w, tc) || [tc.x - 1, tc.y - 1];   // start beside the hub, wherever it stands
-  const reach = bfs(g.w, st[0], st[1], (x, y) => besideRect(x, y, b.x, b.y, b.w, b.h));
-  removeBuilding(g, b); g.nextId--;
-  return reach ? best : null;
-}
 // Highest level a building could reach right now (age and surroundings), ignoring cost.
 export function upgradeTarget(g, b) {
   const tiers = TIERS[b.k];
@@ -335,8 +295,6 @@ export const Construction = {
   tick(g, dt) {
     for (const b of g.buildings) if (b.k === 'well' && b.done) { const t = tierOf(b); b.water = Math.min(t.water, b.water + t.refill * dt / DAY); }
     if (crossed(g, WAKE) && g.dawns > 0 && g.dawns % SLIDE_DAYS === 0) this.slide(g);
-    this.t -= dt;
-    if (this.t <= 0) { this.t = this.prefs.planEvery; this.plan(g); }
   },
   slide(g) {
     for (const b of g.buildings) {
@@ -344,91 +302,6 @@ export const Construction = {
       const need = TIERS[b.k][b.lvl].need, sc = homeScore(g, b);
       if (sc < need - SLIDE_MARGIN) { const from = levelName(b); b.lvl--; g.beautyDirty = true; }
     }
-  },
-  // Decide whether to start one new building. The planner (planner.js) scores every candidate by what it would do for
-  // the village against what it costs; this part only decides where it goes. Returns what it placed.
-  plan(g) {
-    const tc = hub(g);
-    this.last = ''; this.eval = [];
-    if (crossed(g, WAKE) || this.cRate === undefined) { const c = g.culture || 0; if (this.c0 !== undefined) this.cRate = (this.cRate ? this.cRate * 0.5 : 0) + (c - this.c0) * (this.cRate ? 0.5 : 1); else this.cRate = 0; this.c0 = c; }
-    if (!g.freeBuild) return null;   // only with Free build
-    const dem = demandsFor(g, 'Construction'), storage = dem.filter(d => d.what === 'storage');
-    // Storage requests go to the building that holds that resource best: food and its materials to a granary,
-    // water to a well, wood to a lumber mill, everything else to a storehouse.
-    const storeFor = r => ['food', 'wheat', 'flour', 'milk'].includes(r) ? ['granary', 'store'] : r === 'water' ? ['watertower', 'well'] : r === 'wood' ? ['lumbermill', 'store'] : ['store'];
-    const st = []; for (const d of storage) for (const k of storeFor(d.res)) st.push({ ...d, k });
-    const list = evaluate(g, { storage: st.map(d => ({ res: d.res, amount: d.amount, why: d.why, k: d.k })), cultureRate: this.cRate, reserve: reserve(g) });
-    // storage for a resource only counts for the buildings it is routed to
-    const rows = list.filter(c => !c.gains.every(x => x.need === 'storage') || st.some(d => d.k === c.k));
-    this.eval = rows.slice(0, 8).map(c => ({ k: c.place, for: c.k, score: c.score, why: c.why }));
-    const homes = g.buildings.filter(b => BUILD[b.k].home), hx = homes.length ? Math.round(homes.reduce((s, b) => s + b.x, 0) / homes.length) : tc.x, hy = homes.length ? Math.round(homes.reduce((s, b) => s + b.y, 0) / homes.length) : tc.y;
-    const beautyAt = (x, y) => (g.beauty ? g.beauty[idx(x, y)] : 0);
-    const tryPlace = (k, ax, ay, opts, why) => {
-      if (BUILD[k].age > g.age || BUILD[k].placer !== 'village' || (BUILD[k].unlock && !g.unlocked[k]) || (BUILD[k].needs && !g.buildings.some(b => b.k === BUILD[k].needs && b.done)) || !affordable(g, BUILD[k].cost)) return null;
-      const spot = findSpot(g, k, ax, ay, opts);
-      if (!spot || !pay(g, BUILD[k].cost)) return null;
-      const b = addBuilding(g, k, spot.x, spot.y, false, spot.rot || 0);
-      this.last = `${BUILD[k].name}: ${why}`;
-      g.events.emit('planned', { b, why });
-      return b;
-    };
-    // Fields and pens go into free slots at a farmhouse; with none free, a new farmhouse comes first.
-    const slotPlace = (k, why) => {
-      const kind = slotKind(k);
-      for (const fh of g.buildings.filter(b => b.k === 'farmhouse' && b.done && slotsUsed(g, b, kind) < farmSlots(b)[kind])) {
-        const placed = tryPlace(k, fh.x, fh.y, { minR: 1, maxR: kind === 'fields' ? 12 : FARM_REACH + 1, score: (x, y) => -Math.hypot(x - fh.x, y - fh.y) * 0.1 }, why); if (placed) return placed;
-      }
-      if (g.buildings.some(b => b.k === 'farmhouse' && !b.done)) return null;   // a farmhouse is on its way
-      return tryPlace('farmhouse', tc.x, tc.y, { minR: 4, maxR: 12, score: (x, y) => -beautyAt(x, y) * 0.3 }, `room for ${kind === 'fields' ? 'a field' : 'animals'} (${why})`);
-    };
-    const nearest = kinds => { let at = [hx, hy], bd = 1e9; for (let i = 0; i < N * N; i++) if (kinds.includes(g.w.R[i]) && g.w.A[i] > 0) { const d = Math.hypot(i % N - tc.x, ((i / N) | 0) - tc.y); if (d < bd) { bd = d; at = [i % N, (i / N) | 0]; } } return at; };
-    const fields = g.buildings.filter(b => BUILD[b.k].crop), farmHub = g.buildings.find(b => b.k === 'grange') || (fields[0]) || tc;
-    // Where each kind of building goes.
-    const site = (k, why, forK, at) => {
-      if (slotKind(k)) return slotPlace(k, why);
-      const d = BUILD[k], sd = storage.find(x => storeFor(x.res).includes(k) && x.near);
-      if (k === 'tc') { const f = g.w.fire; return tryPlace('tc', f.x, f.y, { minR: 3, maxR: 8, score: (x, y) => -Math.abs(Math.hypot(x - f.x, y - f.y) - 4) }, why); }
-      if (k === 'house') return tryPlace(k, hx, hy, { minR: 2, maxR: 11, score: (x, y) => beautyAt(x, y) * 0.5 }, why);
-      if (k === 'market') return tryPlace(k, tc.x, tc.y, { minR: 3, maxR: 9, score: (x, y) => -Math.hypot(x - tc.x, y - tc.y) * 0.2 }, why);
-      if (k === 'granary') return tryPlace(k, tc.x, tc.y, { minR: 3, maxR: 10, score: (x, y) => -beautyAt(x, y) }, why);   // unsightly: away from homes
-      if (k === 'store' || k === 'lumbermill') { const [ax, ay] = sd ? sd.near : [tc.x, tc.y]; return tryPlace(k, ax, ay, { minR: sd ? 1 : 3, maxR: 10 }, why); }
-      if (k === 'well') { const [ax, ay] = at && at.length ? at : [hx, hy]; return tryPlace(k, ax, ay, { minR: 1, maxR: 3 }, why); }
-      if (k === 'potter') { const [ax, ay] = nearest([NODE.CLAY]); return tryPlace(k, ax, ay, { minR: 2, maxR: 9 }, why); }
-      if (k === 'quarry') { const [ax, ay] = nearest([NODE.STONE]); return tryPlace(k, ax, ay, { minR: 1, maxR: 14, score: (x, y) => -beautyAt(x, y) * 0.2 }, why); }
-      if (k === 'goldmine') { const [ax, ay] = nearest([NODE.GOLD, NODE.STONE]); return tryPlace(k, ax, ay, { minR: 1, maxR: 14, score: (x, y) => -beautyAt(x, y) * 0.2 }, why); }
-      if (k === 'claypit') return tryPlace(k, tc.x, tc.y, { minR: 3, maxR: 16, score: (x, y) => -beautyAt(x, y) * 0.2 }, why);
-      if (k === 'grange') { const fx = fields.length ? Math.round(fields.reduce((s, b) => s + b.x, 0) / fields.length) : tc.x, fy = fields.length ? Math.round(fields.reduce((s, b) => s + b.y, 0) / fields.length) : tc.y; return tryPlace(k, fx, fy, { minR: 1, maxR: 6 }, why); }
-      if (k === 'mill' || k === 'dairy') return tryPlace(k, farmHub.x, farmHub.y, { minR: 2, maxR: 8 }, why);
-      if (d.shop) { const want = { x: hx, y: hy }; return tryPlace(k, want.x, want.y, { minR: 1, maxR: 5, score: (x, y) => beautyAt(x, y) * 0.2 }, why); }
-      if (d.decor) {
-        // beside the home the planner chose (the one this decoration helps most), as close as there is room
-        const done = homes.filter(b => b.done && TIERS[b.k]), plain = at ? { x: at[0], y: at[1], w: at[2], h: at[3] } : done.slice().sort((a, b) => homeScore(g, a) - homeScore(g, b))[0] || { x: hx, y: hy, w: 1, h: 1 };
-        if (d.spread && g.buildings.some(o => o.k === k && Math.max(Math.abs(o.x - plain.x), Math.abs(o.y - plain.y)) <= d.spread + 3)) return null;   // one bench per area
-        const cx = plain.x + ((plain.w || 1) - 1) / 2, cy = plain.y + ((plain.h || 1) - 1) / 2;
-        return tryPlace(k, plain.x, plain.y, { minR: 1, maxR: 3, score: (x, y) => -2 * Math.max(Math.abs(x - cx), Math.abs(y - cy)) }, why);
-      }
-      if (d.culture || k === 'playground' || k === 'tavern' || k === 'lodge') return tryPlace(k, hx, hy, { minR: 2, maxR: 9, score: (x, y) => beautyAt(x, y) * 0.3 }, why);
-      return tryPlace(k, hx, hy, { minR: 2, maxR: 9 }, why);   // workshops near the homes they serve
-    };
-    // The best candidate the village can afford goes ahead. If something more valuable is out of reach, Economy is
-    // asked to save for it (so the village works towards what it values most).
-    // While Economy is saving for the town center, or for an age the village's culture has nearly earned, other
-    // buildings may not dip into those savings.
-    const econ = g.manager.directors.find(d => d.name === 'Economy'), goal = econ && econ.goal(g), nxA = AGES[g.age + 1];
-    const saving = goal && (goal.name === 'a town center' || (nxA && (g.culture || 0) >= 0.7 * (nxA.culture || 0) && goal.name.includes('Age'))) ? goal.cost : {};
-    const keep = { ...reserve(g) }; for (const [r, n] of Object.entries(saving)) if (n <= cap(g, r)) keep[r] = (keep[r] || 0) + n;   // savings the stores can't hold yet don't block the storage that would hold them
-    const canPay = (k, c) => Object.entries(c).every(([r, n]) => g.res[r] - n >= (k === 'tc' ? (reserve(g)[r] || 0) : (keep[r] || 0)));
-    let asked = false;
-    for (const c of rows) {
-      if (c.score < PLAN.THRESHOLD) break;
-      if (!canPay(c.place, BUILD[c.place].cost)) {
-        if (!asked) { asked = true; for (const [r, n] of Object.entries(BUILD[c.place].cost)) if (g.res[r] < n + (reserve(g)[r] || 0)) g.manager.later.push({ from: 'Construction', to: 'Economy', what: `materials for a ${BUILD[c.place].name.toLowerCase()}`, res: r, amount: n }); }
-        continue;
-      }
-      const placed = site(c.place, c.why, c.k, c.at);
-      if (placed) { if (c.k === 'tc') notice(g, 'The village has started building its town center!'); return placed; }
-    }
-    return null;
   },
   think(g, post, demand) {
     if (g.buildings.some(b => wears(b) && condOf(b) < 0.35)) post('Construction', 'repair', 0.8, 'it is falling to bits');
@@ -460,8 +333,6 @@ export const Social = {
   tick(g) {
     g.social = g.villagers.length ? g.villagers.reduce((s, v) => s + (v.social ?? 0.4), 0) / g.villagers.length : 0;
     if (crossed(g, WAKE)) this.arrivals(g);
-    // Social's favourite thing: once the wish passes 0.6, plan a festival the moment the village can afford one (free will on).
-    if (g.freeBuild && !g.festival && festivalWant(g) >= FESTIVAL.declareAt && hour(g) >= 6 && hour(g) < FESTIVAL.startHour - 1 && affordableFestival(g)) planFestival(g, 'Social');
   },
   arrivals(g) {
     const p = this.prefs, pop = g.villagers.length, need = rations(g, pop + 1, p.foodDays);
@@ -562,28 +433,12 @@ export const Culture = {
       leisureTick(g, v, dt, churchCulture);   // gathering places: culture, company, beer (leisure.js)
       if (a && a.type === 'sit' && a.phase === 'wait' && a.key === 'fire') g.culture = (g.culture || 0) + CULTURE.fire * dt;
     }
-    this.t -= dt;
-    if (this.t > 0 || !g.freeBuild) return;   // researching and advancing ages on their own: only with Free build
-    this.t = this.prefs.every;
-    // Upgrades are only taken up from a comfortable surplus, and not more than one every couple of minutes.
-    const keep = { food: rations(g, g.villagers.length, 2), water: rations(g, g.villagers.length, 2), wood: 150, stone: 40, gold: 100 + 100 * g.age };
-    const spare = cost => Object.entries(cost).every(([r, n]) => g.res[r] - n >= (keep[r] || 0));
-    // Next age first: everything else waits while the village is saving up for it.
-    const nx = AGES[g.age + 1];
-    const spareForAge = cost => Object.entries(cost).every(([r, n]) => g.res[r] - n >= (r === 'food' || r === 'water' ? rations(g, g.villagers.length, 1) : 0));
-    if (nx && g.ready && g.adv === 0 && spareForAge(nx.cost)) { if (advance(g).ok) notice(g, `The village has decided to grow into the ${nx.name} Age.`); return; }
-    if (nx && nx.cost && have(g, nx.cost)) return;
-    // Research by payback: the upgrade whose cost the village earns back soonest, if within 8 days.
-    const u = UPGRADES.filter(u => !g.owned[u.id] && u.age <= g.age && (!u.req || g.owned[u.req]) && (u.at === 'tc' || g.buildings.some(b => b.k === u.at && b.done)) && spare(researchCost(g, u)))
-      .map(u => ({ u, days: payback(g, u) })).filter(o => o.days < VALUE.paybackDays).sort((a, b) => a.days - b.days).map(o => o.u)[0];
-    if (u && research(g, u.id).ok) { this.t = 120; notice(g, `The village took up ${u.name.toLowerCase()}: ${u.desc.toLowerCase()}`); }
   },
   think(g, post, demand) {
     const p = this.prefs, h = hour(g), has = k => g.buildings.some(b => b.k === k && b.done);
     leisureWishes(g, post);
     if (g.buildings.some(b => b.pending > b.lvl)) post('Culture', 'upgrade', p.ambition, 'the village wants finer homes');
     const nx = AGES[g.age + 1], short = nx && (g.culture || 0) < (nx.culture || 0);
-    // (Which culture buildings to build is the planner's call: it values each by the culture it adds against the gap to the next age.)
   },
 };
 

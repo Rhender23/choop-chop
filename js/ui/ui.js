@@ -30,7 +30,6 @@ import { createMenus } from './menus.js';
 import { createAsk } from './ask.js';
 import { createSheets } from './sheets.js';
 import { createTooltips } from './tooltips.js';
-import { directorView } from './directorview.js';
 import * as hands from '../core/handson.js';
 import { floatText } from './play/overlay.js';
 import { openFishing } from './play/fishing.js';
@@ -401,8 +400,6 @@ export function createUI(ctx) {
     h.append(el('div', { id: 'hfull', className: 'hfull adv', hidden: true }));
     h.addEventListener('click', e => { const t = e.target.closest('[data-tip]'); if (t && ui.hudMode === 2) tips.show(t); }); }   // compact bar: a tap opens it out; open: a tap explains
 
-  // ---------- Director overlay (for the curious): directorview.js ----------
-  const drawDirectors = () => directorView(g(), $('dir'));
 
   // One thing at a time: a menu sheet (Village, Book, Game, Build) tucks the bubble away. Sheets opened from a bubble
   // (Details, Upgrades, Market) keep it, so you can see what they belong to — except on a phone, where there is no room.
@@ -432,8 +429,6 @@ export function createUI(ctx) {
     { const t = fullLine(G), e = $('hfull'); e.hidden = !t; if (e.textContent !== t) e.textContent = t; }
     for (const [id, list] of [['farm', FARM], ['goods', GOODS]]) $('g-' + id).hidden = list.every(r => $('s-' + r).hidden);
     { const p = G.pantry || {}, kinds = PANTRY.filter(k => (p[k] || 0) >= 1); $('pantry').hidden = !kinds.length; const key = kinds.map(k => k + Math.floor(p[k])).join(); if ($('pantry').dataset.k !== key) { $('pantry').dataset.k = key; $('pantry').replaceChildren(...kinds.map(k => { const e = el('span', { textContent: `${PANTRY_ICON[k]} ${Math.floor(p[k])}  ` }); e.dataset.tip = 'pan-' + k; return e; })); } }
-    $('dir').hidden = ui.overlay !== 'directors';
-    if (ui.overlay === 'directors' && (ui.dirT = (ui.dirT || 0) + 1) % 30 === 1) drawDirectors();
     { const t = `${G.villagers.length}/${popCap(G)}`; if ($('r-pop').textContent !== t) $('r-pop').textContent = t; }
     $('r-age').textContent = `${AGES[G.age].name} Age · 🎭 ${Math.floor(G.culture || 0)}${AGES[G.age + 1] ? '/' + AGES[G.age + 1].culture : ''} · ${SEASONS[seasonIndex(G)]}${darkness(G) > 0.6 ? ' 🌙' : ''}`;
     { const now = performance.now(); if (!ui.callT || now - ui.callT > 250) { ui.callT = now; ui.calls = calls(G); } }
@@ -444,7 +439,7 @@ export function createUI(ctx) {
 
   // One thing at a time: opening a sheet clears the short notes and tips; menu sheets put the bubble away (sync).
   sheet.onOpen(() => { tips.hide(); sayEl.classList.remove('show'); });
-  const menus = createMenus({ ui, g, sheet, pop, ACT, api, ctx, settings, audio, say, toast, cancelPlace, willLevel: () => cmd.willLevel(g()) });
+  const menus = createMenus({ ui, g, sheet, pop, ACT, api, ctx, settings, audio, say, toast, cancelPlace });
 
   const alerts = createAlerts({ ui, g, store: ctx.store, say, audio, settings, center, newGame: () => { api.closeAll(); ctx.newGame(); } });
   api.scoreCard = alerts.scoreCard;

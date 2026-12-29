@@ -164,9 +164,6 @@ export { planFestival as holdFestival } from './festival.js';
 export function rename(g, v, name) { const t = String(name).trim().slice(0, 16); if (t) v.name = t; }
 export function cycleFocus(g) { g.focus = (g.focus + 1) % 5; g.manager.arbitrate(g); }
 // Free will off: villagers stop what they chose themselves (they keep your orders, sleep and meals) and choose nothing new.
-// Three levels: 0 no free will, 1 free will (they choose their work; the default), 2 free build (they also build, research and advance).
-export const willLevel = g => !g.freeWill ? 0 : g.freeBuild ? 2 : 1;
-export function setWill(g, level) { setFreeWill(g, level > 0); g.freeBuild = level === 2; }
 // Quick orders for a selected villager.
 export function orderUnload(g, vs) {
   let n = 0;
@@ -192,7 +189,7 @@ export function backToWork(g, vs) {
 }
 
 export function setFreeWill(g, on) {
-  g.freeWill = on; if (!on) g.freeBuild = false;
+  g.freeWill = on;
   if (!on) for (const v of g.villagers) {
     // They remember what they were doing: self-chosen work becomes their job, and they keep at it day after day.
     if (!v.duty) v.duty = isJob(v.act) ? dutyOf(g, v.act) : v.job && g.bmap.get(v.job) ? dutyOf(g, { type: 'craft', b: v.job }) : null;

@@ -31,7 +31,7 @@ export function createGame({ seed = 0, rngSeed } = {}) {
     clock: 0, tod: 0.2, res: { ...START },
     age: 0, adv: 0, owned: {}, mods: { gather: { 1: 1, 2: 1, 3: 1, 4: 1, 5: 1, 6: 1 }, carry: 8, farmFood: 100, farmRate: 1, speed: 2.4, craft: {} },
     buildings: [], bmap: new Map(), villagers: [], nextId: 1, nameI: 0,
-    rally: null, focus: 0, freeWill: true, freeBuild: false, ready: false,
+    rally: null, focus: 0, freeWill: true, ready: false,
     unlocked: {}, pantry: {}, caught: {}, spent: {}, seasonalDone: -1, lastCelebration: 0,   // every season has its festival, the first spring too (on its second day)
     score: 0, tally: {}, crisis: {}, gloom: 0, trouble: null, nextTrouble: null, lastTrouble: null, beaten: 0, over: null, tipsSeen: {},
     culture: 0, lastFestival: 0, festival: null, events: makeBus(), crossed: [], dawns: 0, today: { in: {}, out: {} }, yday: null, beauty: null, beautyDirty: true, beautyT: 0,

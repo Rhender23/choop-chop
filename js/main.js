@@ -80,5 +80,4 @@ function frame(now) {
   requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);
-window.__choop = { get game() { return game; }, ui, view }; // handy for testing in the console
-import('./core/state.js').then(st => { window.__choopAdd = (k, x, y) => st.completeBuilding(game, st.addBuilding(game, k, x, y, false)); });
+document.documentElement.dataset.started = '1';

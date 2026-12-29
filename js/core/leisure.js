@@ -4,8 +4,8 @@
 //            `when(g, ctx)` instead, for places with their own rhythm (the weekly service, a lonely evening).
 //   dur      how long they stay: [at least, plus up to] seconds
 //   culture  culture per second for each villager there      company  company (good spirits) per second
-//   doing    what their bubble says while they're there        social   how much the planner values it for company
-//   attend   the share of a day's visiting the planner counts for culture (default all)    gather  the planner's reason
+//   doing    what their bubble says while they're there        social   how good it is for company
+//   attend   the share of a day's visiting that counts for culture (default all)    gather  what it is for
 //   scene    which interior scene shows it (js/ui/interior/scenes)
 // Adding a new gathering place is one entry here, plus its building in config.js.
 import { CULTURE } from './config.js';

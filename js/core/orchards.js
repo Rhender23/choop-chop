@@ -19,5 +19,5 @@ export const restingWhy = (g, b) => {
   const s = Object.keys(BUILD[b.k].orchard.seasons).map(Number), names = ['spring', 'summer', 'autumn', 'winter'];
   return `The ${BUILD[b.k].orchard.fruit} come in ${s.map(i => names[i]).join(' and ')}.`;
 };
-// For the planner: food a day, averaged over the year.
+// Food a day, averaged over the year.
 export const orchardPerDay = k => Object.values(BUILD[k].orchard.seasons).reduce((s, n) => s + n, 0) / (4 * SEASON / DAY);
