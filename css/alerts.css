@@ -1,0 +1,31 @@
+/* Vitals and score under the top bar, the alert buttons down the right side, and the card when the village falls (js/ui/alerts.js). */
+#vitals{position:fixed;z-index:5;left:10px;right:10px;top:calc(50px + var(--sa-t));display:flex;gap:5px;align-items:center;pointer-events:none}
+#vitals button{pointer-events:auto;height:30px;border-radius:12px;border:2px solid var(--line);background:var(--bar);padding:0 7px;display:flex;align-items:center;gap:4px;font-size:13px;box-shadow:0 2px 8px rgba(40,30,20,.12)}
+.vt{flex:1 1 0;min-width:0;max-width:150px}
+.vt em{position:relative;flex:1;min-width:16px;height:8px;border-radius:4px;background:rgba(0,0,0,.16);overflow:hidden}
+.vt em i{position:absolute;inset:0 auto 0 0;background:#7aa65a;border-radius:4px;transition:width .4s}
+.vt em u{position:absolute;top:0;bottom:0;width:2px;background:rgba(60,30,20,.55)}
+.vt small{font-variant-numeric:tabular-nums;font-weight:700;font-size:11px}.vt small:empty{display:none}
+#vitals .vt.low{flex:1.7 1 0}.vt.near em i{background:#e0a030}.vt.low em i{background:#d8402f}
+#vitals .vt.low{border-color:#d8402f;animation:alarm .9s ease-in-out infinite}
+#score{flex:none;font-variant-numeric:tabular-nums}
+@keyframes alarm{50%{background:#ffd9d1;box-shadow:0 0 0 4px rgba(216,64,47,.3)}}
+#alerts{position:fixed;z-index:5;right:10px;top:calc(92px + var(--sa-t));display:flex;flex-direction:column;gap:8px;align-items:flex-end}
+body.hint-on #alerts{top:calc(172px + var(--sa-t))}
+.al{position:relative;width:48px;height:48px;border-radius:50%;border:3px solid #e0a030;background:#fff8e6;color:#4a3b2a;font-size:22px;display:grid;place-items:center;padding:0;box-shadow:0 3px 10px rgba(40,30,20,.25)}
+.al small{position:absolute;right:-6px;bottom:-5px;min-width:20px;height:20px;padding:0 5px;border-radius:10px;background:#e0a030;color:#3a2410;font:700 12px/20px sans-serif;text-align:center}
+.al.bad,.al.trouble{border-color:#d8402f;background:#fff}.al.bad small,.al.trouble small{background:#d8402f;color:#fff}
+.al.bad{animation:nudge 1.5s ease-in-out infinite}
+.al.trouble{width:58px;height:58px;font-size:28px;animation:alarm 1.1s ease-in-out infinite}
+@keyframes nudge{0%,70%,100%{transform:none}78%{transform:translateX(-5px) rotate(-7deg)}88%{transform:translateX(3px) rotate(5deg)}}
+.play-text{margin:0;font-size:15px;line-height:1.45;text-align:center}.play-text.danger{color:#b5321f;font-weight:700}
+.tally{width:100%;display:flex;flex-direction:column;font-size:14px}.tally div{display:flex;justify-content:space-between;padding:4px 2px;border-bottom:1px solid var(--line)}.tally b{font-variant-numeric:tabular-nums}
+.fallen{background:rgba(25,18,14,.62);z-index:30}
+.play-card.over{display:flex;flex-direction:column;align-items:center;gap:8px;padding:20px 18px;max-height:calc(100vh - 30px);max-height:calc(100dvh - 30px);overflow:auto}
+.over-t{font-size:22px}.over-s{font-size:46px;font-weight:700;line-height:1;font-variant-numeric:tabular-nums}.over .pbtn{margin-top:6px;width:100%}
+#toast{top:calc(92px + var(--sa-t))!important;max-width:min(calc(100vw - 150px),440px)}
+body.hint-on #toast{top:calc(172px + var(--sa-t))!important}
+@media (min-width:900px){#vitals{right:auto;width:min(620px,60vw)}.sheet.full{height:calc(100vh - 110px);height:calc(100dvh - 110px)}}
+@media (max-width:899px){.sheet.full{height:calc(100vh - 172px - var(--sa-t) - var(--sa-b));height:calc(100dvh - 172px - var(--sa-t) - var(--sa-b))}body.sheet-open #alerts{display:none}}
+:root:not([data-theme="light"]) .vt em{background:rgba(120,120,120,.4)}
+@media (prefers-reduced-motion:reduce){#vitals .vt.low,.al.bad,.al.trouble{animation:none}}
